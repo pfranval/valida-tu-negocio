@@ -145,6 +145,7 @@ textarea{width:100%;min-height:110px;font:14px/1.4 ui-monospace,monospace;border
 .menu-need{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .map{height:360px;border-radius:16px;overflow:hidden;margin:12px 0;border:2px solid var(--line);background:var(--line)}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:middle;margin-right:4px}
+select{width:100%;font:inherit;font-size:16px;padding:10px 8px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:48px}
 .how{margin-top:12px;font-size:14px}.how summary{cursor:pointer;color:var(--blue);font-weight:800;min-height:40px;display:flex;align-items:center}.how p{margin:8px 0}
 .menu-need span{background:var(--bg);border-radius:12px;padding:6px 10px;font-weight:800;font-size:14px}
 </style>
@@ -159,11 +160,11 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const mx=n=>(n<0?'−':'')+'$'+Math.round(Math.abs(n)).toLocaleString('es-MX');
 const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};
 const KEY='valida-proto-v4';
-const fresh=()=>({pts:0,done:{},m0:{prods:[{}],sel:[],g:{},extra:[],fac:'30'},m1:{},m3:{comps:[]},m4:{comp:[{}]},sess:[],run:null,screen:'home',step:0});
+const fresh=()=>({pts:0,done:{},m0:{prods:[{}],sel:[],g:{},extra:[],fac:'30'},m1:{},m2:{items:{}},m3:{comps:[]},m4:{comp:[{}]},sess:[],run:null,screen:'home',step:0});
 let P=null;try{P=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!P||!P.list||!P.list.length){let old=null;try{old=JSON.parse(localStorage.getItem('valida-proto-v3'))}catch(e){}const id='p'+Date.now();P={cur:id,list:[{id,data:old||fresh()}]}}
 let S=(P.list.find(x=>x.id===P.cur)||P.list[0]).data;P.cur=(P.list.find(x=>x.data===S)).id;
-const fix=d=>{if(!d.m3)d.m3={comps:[]};if(!d.sess)d.sess=[];return d};fix(S);
+const fix=d=>{if(!d.m2||!d.m2.items)d.m2={items:{}};if(!d.m3)d.m3={comps:[]};if(!d.sess)d.sess=[];return d};fix(S);
 const save=()=>{const e=P.list.find(x=>x.id===P.cur);if(e)e.data=S;try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
 const pname=d=>(d.m0&&d.m0.que)||'Idea sin nombre';
 let DELQ=null,TT=null;
@@ -199,7 +200,6 @@ const PATH=[
 ];
 const ORDER=PATH.filter(p=>p.id).map(p=>p.id);
 const DEMO={
- m2:{q:'¿Cuánto te cuesta de verdad cada producto y cuánto tiempo te toma?',do:['Prepara la receta completa, como si fuera para vender','Pesa cada ingrediente y lo que tiras (merma)','Suma el empaque','Cronometra todo: compras, preparación y limpieza'],gives:'Costo real por producto y horas de producción',ex:'Ejemplo: creías que la torta costaba $28; con merma y empaque sale en $34. Preparar 50 te toma unas 3 horas.',les:['Mini lección: la merma','Merma es lo que compras pero no vendes: cáscaras, lo que se quema, lo que sobra. Si no la cuentas, tu costo real siempre será más alto que el que crees.']},
  m6:{q:'¿Cuánto necesitas para abrir y cuánto gastarás de verdad?',do:['Cotiza equipo, montaje, permisos, depósito y primer surtido','Confirma los gastos del mes con recibos o cotizaciones','Revisa con tu contador el costo real del personal','Revisa la lista de permisos: uso de suelo, licencia, Protección Civil, salud'],gives:'Inversión real, gastos reales y reserva necesaria',ex:'Ejemplo: la inversión real salió en $95,000, no $70,000, por el depósito y la instalación de gas.',les:['Mini lección: lo que se te olvida','Depósito de renta, instalación de gas, licencia, extintor, uniformes y el primer surtido. Casi nadie los cuenta al principio.']}
 };
 
@@ -209,7 +209,7 @@ function model(o={}){
  const m=S.m0,bump=o.bump||0,gf=o.gf||1,fac=1+num(m.fac)/100;
  const P=m.prods.filter(p=>num(p.p)>0&&num(p.q)>0);
  const C=num(m.cli)||1,dias=num(m.dias)*4.33;
- const rev=P.reduce((a,p)=>a+num(p.q)*(num(p.p)+bump),0),mar=P.reduce((a,p)=>a+num(p.q)*(num(p.p)+bump-num(p.c)),0);
+ const rev=P.reduce((a,p)=>a+num(p.q)*(num(p.p)+bump),0),mar=P.reduce((a,p)=>a+num(p.q)*(num(p.p)+bump-cst(p)),0);
  const ticket=rev/C,mc0=mar/C;
  const app=m.apps==='Sí'?num(m.appPct)/100*num(m.appCom)/100*ticket:0;
  const rep=m.rep==='Sí'?(num(m.gas)-num(m.envio))*num(m.ent)/C:0;
@@ -224,6 +224,7 @@ function model(o={}){
  const H=hoursOpen(),own=(m.todo==='No'?num(m.hd):H)+prep,ownW=own*num(m.dias);
  return {P,C,dias,ticket,mc0,mc,app,rep,F,N,H,ownW,sueldo,nom,fac,rev,mar,gastos,repF,prep,prepAuto,Q:P.reduce((a,p)=>a+num(p.q),0)};
 }
+const cst=p=>p.cr!=null&&p.cr!==''?num(p.cr):num(p.c);
 const perHour=(s,t)=>{const v=s.filter(x=>!t||x.tipo===t),m=v.reduce((a,x)=>a+x.min,0);return m?v.reduce((a,x)=>a+x.n,0)/m*60:0};
 const compAvg=()=>{const v=S.m4.comp.filter(c=>num(c.pp)>0&&num(c.hp)>0);if(!v.length)return null;
  const Y=v.reduce((a,c)=>a+num(c.pp)*num(c.hp)+num(c.pf)*num(c.hf),0)/v.length;
@@ -234,9 +235,9 @@ function level(){let l=LV[0][1];for(const [p,n] of LV)if(S.pts>=p)l=n;return l}
 function head(){$('#pname').textContent=pname(S);$('#hmed').textContent=nMed()+'/4 medidos'}
 const hashOf=(sc,st)=>sc==='proj'?'#proyectos':sc==='home'?'#inicio':sc==='m0'?'#m0-'+st:'#'+sc;
 function fromHash(){const h=location.hash.slice(1);if(!h||h==='inicio')return ['home',0];if(h==='proyectos')return ['proj',0];const m=h.match(/^m0-(\d)$/);if(m)return ['m0',+m[1]];return [h,0]}
-const OK=['proj','home','m0','m0r','m1','m1r','m2','m3','m4','m4r','m5','m6','ver'];
+const OK=['m2p','proj','home','m0','m0r','m1','m1r','m2','m3','m4','m4r','m5','m6','ver'];
 function go(screen,step=0){S.screen=screen;S.step=step;save();const h=hashOf(screen,step);if(location.hash!==h)history.pushState(null,'',h);render();window.scrollTo(0,0)}
-window.addEventListener('popstate',()=>{const [sc,st]=fromHash();if(!OK.includes(sc))return;if(!['home','m0','proj'].includes(sc)&&!(unlocked(sc.replace(/r$/,''))))return;S.screen=sc;S.step=st;save();render();window.scrollTo(0,0)});
+window.addEventListener('popstate',()=>{const [sc,st]=fromHash();if(!OK.includes(sc))return;if(!['home','m0','proj','m2p'].includes(sc)&&!(unlocked(sc.replace(/r$/,''))))return;S.screen=sc;S.step=st;save();render();window.scrollTo(0,0)});
 function finish(id,kind,pts){if(!S.done[id]){S.done[id]=kind;S.pts+=pts;const d=DATOS.find(x=>x[0]===id);toast(d&&kind==='real'?`¡${d[1]} ya es dato medido! Llevas ${nMed()} de 4. +${pts} pts`:`¡Misión lista! +${pts} pts`)}save()}
 function unlocked(id){const i=ORDER.indexOf(id);return i===0||!!S.done[ORDER[i-1]]}
 const back=`<button class="back" data-go="home" type="button">‹ Camino</button>`;
@@ -316,9 +317,9 @@ function showErr(msg,k){
 function m0res(){
  const m=S.m0,r=model();
  if(!(r.mc>0))return `${back}<div class="card"><h2>Ojo: pierdes con cada cliente</h2><p>Con tus precios, costos y comisiones, cada cliente te deja ${mx(r.mc)}. Entre más vendas, más pierdes. Revisa precios o costos.</p><button class="go" data-go="m0" data-step="1" type="button">Revisar mi menú</button></div>`;
- const sorted=[...r.P].sort((a,b)=>(num(b.p)-num(b.c))-(num(a.p)-num(a.c)));
+ const sorted=[...r.P].sort((a,b)=>(num(b.p)-cst(b))-(num(a.p)-cst(a)));
  const top=sorted[0],exp=[...r.P].sort((a,b)=>num(b.p)-num(a.p))[0];
- const aha=top&&exp&&top!==exp&&num(top.p)-num(top.c)>num(exp.p)-num(exp.c)?`<div class="q"><b>¿Sabías que…?</b>${esc(top.n)} te deja ${mx(num(top.p)-num(top.c))} por pieza, más que ${esc(exp.n)} (${mx(num(exp.p)-num(exp.c))}), aunque cueste menos.</div>`:'';
+ const aha=top&&exp&&top!==exp&&num(top.p)-cst(top)>num(exp.p)-cst(exp)?`<div class="q"><b>¿Sabías que…?</b>${esc(top.n)} te deja ${mx(num(top.p)-cst(top))} por pieza, más que ${esc(exp.n)} (${mx(num(exp.p)-cst(exp))}), aunque cueste menos.</div>`:'';
  const hrRate=r.ownW>0?r.sueldo/(r.ownW*4.33):0,low=r.C*.7*r.mc*r.dias-r.F;
  return `${back}<h2>${esc(m.que)}: tus números de memoria</h2>
  <div class="card"><p style="margin:0 0 4px;font-weight:700">Para cubrir gastos y tu sueldo necesitas al día</p>
@@ -329,7 +330,7 @@ function m0res(){
  <details class="how"><summary>¿Cómo se calculó?</summary>
  <p><b>Lo que vendes al día:</b> ${r.P.map(p=>`${num(p.q)} ${esc(p.n)} × ${mx(p.p)}`).join(' + ')} = <b>${mx(r.rev)}</b>.</p>
  <p><b>Gasto por cliente:</b> ${mx(r.rev)} ÷ ${r.C} clientes = <b>${mx(r.ticket)}</b>. Cada cliente compra ${(r.Q/r.C).toFixed(1)} productos en promedio.</p>
- <p><b>Lo que te queda después de ingredientes:</b> ${r.P.map(p=>`${num(p.q)} × ${mx(num(p.p)-num(p.c))}`).join(' + ')} = ${mx(r.mar)} al día; ÷ ${r.C} clientes = <b>${mx(r.mc0)}</b> por cliente.</p>
+ <p><b>Lo que te queda después de ingredientes:</b> ${r.P.map(p=>`${num(p.q)} × ${mx(num(p.p)-cst(p))}`).join(' + ')} = ${mx(r.mar)} al día; ÷ ${r.C} clientes = <b>${mx(r.mc0)}</b> por cliente.</p>
  ${r.app?`<p><b>Menos apps:</b> vendes ${num(m.appPct)}% por apps y cobran ${num(m.appCom)}%, o sea ${(num(m.appPct)*num(m.appCom)/100).toFixed(1)}% de cada venta en promedio: − ${mx(r.app)}.</p>`:''}
  ${r.rep?`<p><b>Menos reparto:</b> (${mx(m.gas)} de gasolina − ${mx(m.envio||0)} de envío) × ${num(m.ent)} entregas ÷ ${r.C} clientes: − ${mx(r.rep)}.</p>`:''}
  <p><b>Te deja por cliente:</b> ${mx(r.mc)}.</p>
@@ -338,7 +339,7 @@ function m0res(){
  </details></div>
  ${r.Q/r.C>4?`<div class="warn">Ojo: con tus números, cada cliente compraría ${(r.Q/r.C).toFixed(1)} productos. Si te parece mucho, revisa cuántos vendes de cada cosa o cuántos clientes serían.</div>`:''}
  <div class="card"><h3>Lo que te deja cada cosa</h3>
- <table><tbody>${sorted.map(p=>`<tr><td>${esc(p.n)}</td><td class="n">vendes a ${mx(p.p)}</td><td class="n"><b>te deja ${mx(num(p.p)-num(p.c))}</b></td></tr>`).join('')}</tbody></table>
+ <table><tbody>${sorted.map(p=>`<tr><td>${esc(p.n)}</td><td class="n">vendes a ${mx(p.p)}</td><td class="n"><b>te deja ${mx(num(p.p)-cst(p))}</b></td></tr>`).join('')}</tbody></table>
  ${aha}
  <div class="q"><b>Cada cliente</b>Gasta ${mx(r.ticket)} en promedio y te deja ${mx(r.mc)}${r.app&&m.rep==='Sí'?' después de comisiones de apps y reparto':r.app?' después de comisiones de apps':m.rep==='Sí'?' después del costo de reparto':''}.</div>
  ${m.apps==='Sí'?`<div class="q"><b>Venta en mostrador contra venta por app</b>Un cliente en mostrador te deja ${mx(r.mc0)}; por app, ${mx(r.mc0-num(m.appCom)/100*r.ticket)}.</div>`:''}</div>
@@ -380,6 +381,57 @@ function demo(id){
  <p><b>Qué le entrega al cálculo:</b> ${m.gives}</p><div class="lesson"><h3>${m.les[0]}</h3>${m.les[1]}</div>
  ${S.done[id]?`<div class="q"><b>Resultado de ejemplo</b>${m.ex}</div><button class="go" data-go="home" type="button">Volver al camino</button>`:`<button class="go" id="demo" data-id="${id}" type="button">Simular con datos de ejemplo</button><p class="hint" style="margin-top:8px">En la app real esta misión se hace en tu cocina o en la calle. Simulada, sigue contando como corazonada.</p>`}</div>`;
 }
+
+/* ---------- Misión 2: tu receta real ---------- */
+const UN=['kg','g','l','ml','pz'],FAM={kg:['g',1000],g:['g',1],l:['ml',1000],ml:['ml',1],pz:['pz',1]};
+const ingCost=g=>{const a=FAM[g.cu||'kg'],b=FAM[g.uu||'g'];if(!a||!b||a[0]!==b[0]||!(num(g.cq)>0))return null;return num(g.pr)/(num(g.cq)*a[1])*(num(g.uq)*b[1])};
+function itm(i){const it=S.m2.items;if(!it[i])it[i]={tipo:'',ings:[{cu:'kg',uu:'g'}],emp:'',pzs:'',malas:'',min:''};return it[i]}
+function costR(i){const t=itm(i);
+ if(t.tipo==='reventa'){const c=num(t.rc);return c>0?{c:c+num(t.emp),mp:0,ok:true}:{ok:false}}
+ if(t.tipo!=='receta')return {ok:false};
+ const cs=t.ings.map(ingCost),bad=t.ings.some((g,k)=>(g.n||'').trim()&&cs[k]===null),tot=cs.reduce((a,c)=>a+(c||0),0),good=num(t.pzs)-num(t.malas);
+ if(bad||!(tot>0)||!(good>0))return {ok:false,tot,good,bad};
+ return {ok:true,tot,good,ingPz:tot/good,c:tot/good+num(t.emp),mp:num(t.min)/good};
+}
+const m2Prods=()=>S.m0.prods.map((p,i)=>({p,i})).filter(x=>num(x.p.p)>0&&num(x.p.q)>0);
+function m2(){
+ const L=m2Prods();L.forEach(({p,i})=>{const r=costR(i);if(r.ok){p.cr=r.c.toFixed(2);p.mp=r.mp?String(r.mp):''}else if(S.m2.items[i]&&S.m2.items[i].tipo){p.cr='';p.mp=''}});save();
+ const done=L.filter(x=>costR(x.i).ok).length;
+ return `${back}<h2>Misión 2: Tu receta real</h2><p class="hint">Pregunta clave: ¿cuánto te cuesta de verdad cada producto y cuánto tiempo te toma?</p>
+ <div class="card"><b>Qué vas a hacer</b><ul class="do"><li>Prepara una tanda completa, como si fuera para vender</li><li>Anota lo que compraste, lo que pagaste y cuánto usaste</li><li>Cuenta cuántas piezas buenas salieron</li><li>Toma el tiempo de todo: compras, preparación, cocinar y limpiar</li></ul>
+ <div class="week" style="margin:12px 0 0">Llevas ${done} de ${L.length} productos<div class="bar"><i style="width:${L.length?done/L.length*100:0}%"></i></div></div>
+ ${L.map(({p,i})=>{const r=costR(i);return `<button class="mrow" data-p2="${i}" type="button"><span>${esc(p.n)}<small style="display:block;color:var(--mut)">Creías: ${mx(num(p.c))} por pieza</small></span>${r.ok?`<span><b>${mx(r.c)}</b> ${tag('m')}</span>`:'<span class="st x">Por costear</span>'}</button>`}).join('')}
+ <div class="lesson"><h3>Mini lección: la merma</h3>Merma es lo que compras pero no vendes: cáscaras, lo que se quema, lo que sobra. Si anotas lo que realmente compraste y cuentas solo las piezas buenas, la merma ya queda incluida.</div>
+ <div class="err" id="err"></div><button class="go" id="m2go" type="button">${S.done.m2==='real'?'Volver al camino':'Terminar misión (+60 pts)'}</button></div>`;
+}
+function m2p(){
+ const i=S.m2.cur,p=S.m0.prods[i],t=itm(i),r=costR(i);
+ const f=(k,l,h,ph)=>`<label>${l}</label>${h?`<p class="hint">${h}</p>`:''}<input data-m2="${k}" type="number" inputmode="decimal" min="0" ${ph?`placeholder="${ph}"`:''} value="${esc(t[k])}">`;
+ const sel=(j,k)=>`<select data-ig="${j}.${k}" aria-label="Unidad">${UN.map(u=>`<option ${t.ings[j][k]===u?'selected':''}>${u}</option>`).join('')}</select>`;
+ const run=S.m2.run&&S.m2.run.i===i;
+ return `<button class="back" data-go="m2" type="button">‹ Mis productos</button><h2>${esc(p.n)}</h2><p class="hint">Creías que te costaba ${mx(num(p.c))} por pieza.</p>
+ <div class="card"><label style="margin-top:0">¿Cómo lo consigues?</label><div class="chips"><button type="button" class="chip" data-tipo="receta" aria-pressed="${t.tipo==='receta'}">Lo preparo yo</button><button type="button" class="chip" data-tipo="reventa" aria-pressed="${t.tipo==='reventa'}">Lo compro y lo revendo</button></div>
+ ${t.tipo==='reventa'?`${f('rc','¿A cuánto lo compras por pieza?','Por ejemplo, el refresco en la tienda de abarrotes o con el distribuidor')}${f('emp','Empaque por pieza ($)','Vaso, popote, bolsa. Si no lleva, deja 0.')}`:''}
+ ${t.tipo==='receta'?`<h3 style="margin-top:18px">Ingredientes de una tanda</h3><p class="hint">Por cada ingrediente: cuánto compraste y a cuánto, y cuánto usaste en esta tanda.</p>
+ ${t.ings.map((g,j)=>{const c=ingCost(g);return `<div class="prod"><label>Ingrediente ${j+1}</label><input data-ig="${j}.n" type="text" maxlength="40" placeholder="Ej. carne de cerdo" value="${esc(g.n)}">
+  <div class="three"><div><label>Compraste</label><input data-ig="${j}.cq" type="number" inputmode="decimal" min="0" value="${esc(g.cq)}"></div><div><label>Unidad</label>${sel(j,'cu')}</div><div><label>Pagaste $</label><input data-ig="${j}.pr" type="number" inputmode="decimal" min="0" value="${esc(g.pr)}"></div>
+  <div><label>Usaste</label><input data-ig="${j}.uq" type="number" inputmode="decimal" min="0" value="${esc(g.uq)}"></div><div><label>Unidad</label>${sel(j,'uu')}</div><div><label>Te costó</label><p style="margin:12px 0 0;font-weight:800">${c===null?((g.n||'').trim()?'<span class="neg">Revisa unidades</span>':'—'):mx(c)}</p></div></div>
+  ${t.ings.length>1?`<button class="rm" data-rmi="${j}" type="button">Quitar</button>`:''}</div>`}).join('')}
+ <button class="go alt" id="addi" type="button">Agregar ingrediente</button>
+ ${f('pzs','¿Cuántas piezas salieron de la tanda?')}
+ ${f('malas','¿Cuántas no se pudieron vender?','Se quemaron, quedaron chicas o se cayeron. Si ninguna, pon 0.')}
+ ${f('emp','Empaque por pieza ($)','Charola, bolsa, servilleta, salsa en vasito')}
+ <label>Tiempo de toda la tanda</label><p class="hint">Desde las compras hasta dejar todo limpio. Usa el cronómetro o escribe los minutos.</p>
+ <div class="chips">${run?`<button type="button" class="chip" id="stopt" aria-pressed="true">Detener · <span id="elt">0 min</span></button>`:`<button type="button" class="chip" id="startt">Iniciar cronómetro</button>`}</div>
+ <input data-m2="min" type="number" inputmode="decimal" min="0" placeholder="Minutos" value="${esc(t.min)}" style="margin-top:10px">`:''}
+ ${t.tipo?`<div class="err" id="err"></div><button class="go" id="calc2" type="button">Calcular</button>`:''}</div>
+ ${r.ok?`<div class="card"><p style="margin:0 0 4px;font-weight:700">Cada ${esc(p.n)} te cuesta de verdad</p><div class="big">${mx(r.c)}</div>
+  <div class="vs"><div><small>Creías</small><b>${mx(num(p.c))}</b>${tag('c')}</div><div><small>Mediste</small><b>${mx(r.c)}</b>${tag('m')}</div></div>
+  ${t.tipo==='receta'?`<details class="how"><summary>¿Cómo se calculó?</summary><p>Ingredientes de la tanda: ${mx(r.tot)}. Piezas buenas: ${num(t.pzs)} − ${num(t.malas)} = ${r.good}.</p><p>${mx(r.tot)} ÷ ${r.good} = ${mx(r.ingPz)} de ingredientes por pieza${num(t.emp)?` + ${mx(t.emp)} de empaque`:''} = <b>${mx(r.c)}</b>.</p>${r.mp?`<p>Tiempo: ${num(t.min)} min ÷ ${r.good} piezas = ${r.mp.toFixed(1)} min por pieza.</p>`:''}</details>`:''}
+  ${Math.abs(r.c-num(p.c))>=1?`<div class="q"><b>${r.c>num(p.c)?'Te cuesta más de lo que creías':'Te cuesta menos de lo que creías'}</b>Diferencia de ${mx(Math.abs(r.c-num(p.c)))} por pieza. Ahora te deja ${mx(num(p.p)-r.c)} de cada ${mx(p.p)}.</div>`:''}
+  <button class="go" data-go="m2" type="button">Guardar y volver a mis productos</button></div>`:''}`;
+}
+function prodHours(N,C){return m2Prods().reduce((a,{p,i})=>{const r=costR(i);return a+(r.ok&&r.mp?num(p.q)*N/C*r.mp:0)},0)/60}
 
 /* ---------- Misión 3: tu zona, con mapa real ---------- */
 let MAP=null,LAY=null,PEND=null;
@@ -496,7 +548,8 @@ function sessText(){return 'Conteos de personas\n'+S.sess.map(x=>`${x.dia||x.tip
 function verdict(){
  const r=model({sueldo:num(S.m1.sup)}),c=S.done.m4==='real'?compAvg():null,ph=S.done.m5==='real'?perHour(S.sess):0,ag=aguante(),T=[];
  const st=(k,l)=>`<span class="st ${k}">${l||{p:'Pasa',j:'Justo',f:'No pasa',x:'Pendiente'}[k]}</span>`;
- T.push({t:'¿Lo puedes producir?',k:'x',d:`Mide tu receta (misión 2) para saber si te da tiempo de preparar lo de ${r.N} clientes al día.`});
+ if(S.done.m2==='real'){const ph=prodHours(r.N,r.C),av=r.prep;T.push({t:'¿Lo puedes producir?',k:ph<=av?'p':ph<=av+r.H*.5?'j':'f',d:`Preparar lo de ${r.N} clientes te toma unas ${ph.toFixed(1)} horas al día; tienes ${av} horas de preparación${r.prepAuto?' (supuestas)':''}. ${tag('m')}`})}
+ else T.push({t:'¿Lo puedes producir?',k:'x',d:`Mide tu receta (misión 2) para saber si te da tiempo de preparar lo de ${r.N} clientes al día.`});
  T.push({t:'¿Te alcanzan las horas?',k:r.ownW<=60?'p':r.ownW<=72?'j':'f',d:`Trabajarías unas ${Math.round(r.ownW)} horas a la semana. ${tag('c')}`});
  if(c){const sh=r.N/c.Y,pk=r.N*c.f/c.hp;
   T.push({t:'¿Cuánto le quitas a la competencia?',k:sh<=.33?'p':sh<=.6?'j':'f',d:`Necesitas ${sh>=1?'más clientes de los que él tiene':Math.round(sh*10)+' de cada 10 de sus clientes'}. ${tag('m')}`});
@@ -539,12 +592,13 @@ let tick=null;
 function render(){
  head();const s=S.screen;let h;
  if(s==='m0')h=m0();else if(s==='m0r')h=m0res();else if(s==='m1')h=m1();else if(s==='m1r')h=m1res();
- else if(s==='m3')h=m3();else if(s==='m4')h=m4();else if(s==='m4r')h=m4res();else if(s==='m5')h=m5();else if(s==='ver')h=verdict();
+ else if(s==='m2')h=m2();else if(s==='m2p')h=m2p();else if(s==='m3')h=m3();else if(s==='m4')h=m4();else if(s==='m4r')h=m4res();else if(s==='m5')h=m5();else if(s==='ver')h=verdict();
  else if(DEMO[s])h=demo(s);else if(s==='proj')h=proj();else h=home();
  if(MAP&&s!=='m3'){MAP.remove();MAP=null}
  $('#app').innerHTML=h;
  if(s==='m3')initMap();
- clearInterval(tick);if(s==='m5'&&S.run){const up=()=>{const e=$('#el');if(e)e.textContent=Math.floor((Date.now()-S.run.t)/60000)+' min'};up();tick=setInterval(up,10000)}
+ clearInterval(tick);if(s==='m2p'&&S.m2.run){const up=()=>{const e=$('#elt');if(e)e.textContent=Math.floor((Date.now()-S.m2.run.t)/60000)+' min'};up();tick=setInterval(up,10000)}
+ else if(s==='m5'&&S.run){const up=()=>{const e=$('#el');if(e)e.textContent=Math.floor((Date.now()-S.run.t)/60000)+' min'};up();tick=setInterval(up,10000)}
 }
 function grab(){
  document.querySelectorAll('#app [data-k]').forEach(el=>{S.m0[el.dataset.k]=el.value.trim()});
@@ -552,6 +606,8 @@ function grab(){
  document.querySelectorAll('#app [data-g]').forEach(el=>{S.m0.g[el.dataset.g]=el.value.trim()});
  document.querySelectorAll('#app [data-p]').forEach(el=>{const [i,k]=el.dataset.p.split('.');S.m0.prods[+i][k]=el.value.trim()});
  document.querySelectorAll('#app [data-x]').forEach(el=>{const [i,k]=el.dataset.x.split('.');S.m0.extra[+i][k]=el.value.trim()});
+ document.querySelectorAll('#app [data-m2]').forEach(el=>{itm(S.m2.cur)[el.dataset.m2]=el.value.trim()});
+ document.querySelectorAll('#app [data-ig]').forEach(el=>{const [j,k]=el.dataset.ig.split('.');itm(S.m2.cur).ings[+j][k]=el.value.trim()});
  document.querySelectorAll('#app [data-c]').forEach(el=>{const [i,k]=el.dataset.c.split('.');S.m4.comp[+i][k]=el.value.trim()});
 }
 $('#app').addEventListener('click',ev=>{
@@ -570,6 +626,16 @@ $('#app').addEventListener('click',ev=>{
   if(S.step<STEPS-1)return go('m0',S.step+1);finish('m0','real',50);return go('m0r');}
  if(t.id==='m1go'){if(['inv','sup','obj'].some(k=>!(num(S.m1[k])>0))){$('#err').textContent='Llena inversión y sueldos; un aproximado está bien.';return}
   finish('m1','real',40);return go('m1r');}
+ if(t.dataset.p2){S.m2.cur=+t.dataset.p2;itm(S.m2.cur);return go('m2p')}
+ if(t.dataset.tipo){itm(S.m2.cur).tipo=t.dataset.tipo;save();render();return}
+ if(t.id==='addi'){itm(S.m2.cur).ings.push({cu:'kg',uu:'g'});save();render();return}
+ if(t.dataset.rmi){itm(S.m2.cur).ings.splice(+t.dataset.rmi,1);save();render();return}
+ if(t.id==='startt'){S.m2.run={i:S.m2.cur,t:Date.now()};save();render();return}
+ if(t.id==='stopt'){const m=Math.max(1,Math.round((Date.now()-S.m2.run.t)/60000));const it=itm(S.m2.cur);it.min=String(num(it.min)+m);S.m2.run=null;save();render();toast(`Se sumaron ${m} min`);return}
+ if(t.id==='calc2'){const r=costR(S.m2.cur),it=itm(S.m2.cur);save();if(!r.ok){$('#err').textContent=it.tipo==='reventa'?'Pon a cuánto lo compras.':r.bad?'Revisa las unidades: lo que compraste y lo que usaste deben ser del mismo tipo (peso, volumen o piezas).':'Llena al menos un ingrediente, las piezas que salieron y cuántas no se vendieron.';return}
+  const p=S.m0.prods[S.m2.cur];p.cr=r.c.toFixed(2);p.mp=r.mp?String(r.mp):'';save();render();setTimeout(()=>{const b=document.querySelector('.big');if(b)b.scrollIntoView({block:'center',behavior:'smooth'})},50);return}
+ if(t.id==='m2go'){if(S.done.m2==='real')return go('home');const L=m2Prods();if(!L.every(x=>costR(x.i).ok)){$('#err').textContent='Costea todos tus productos para terminar la misión.';return}
+  const old=S.done.m2;if(old)delete S.done.m2;finish('m2','real',old?30:60);return go('home')}
  if(t.dataset.open){const e=P.list.find(x=>x.id===t.dataset.open);if(e){save();P.cur=e.id;S=fix(e.data);save();go('home')}return}
  if(t.dataset.copyp){newProj(t.dataset.copyp);return}
  if(t.id==='newp'){newProj(null);return}
