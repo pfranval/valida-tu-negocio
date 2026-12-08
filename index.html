@@ -145,6 +145,7 @@ textarea{width:100%;min-height:110px;font:14px/1.4 ui-monospace,monospace;border
 .menu-need{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .map{height:360px;border-radius:16px;overflow:hidden;margin:12px 0;border:2px solid var(--line);background:var(--line)}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:middle;margin-right:4px}
+.how{margin-top:12px;font-size:14px}.how summary{cursor:pointer;color:var(--blue);font-weight:800;min-height:40px;display:flex;align-items:center}.how p{margin:8px 0}
 .menu-need span{background:var(--bg);border-radius:12px;padding:6px 10px;font-weight:800;font-size:14px}
 </style>
 
@@ -219,8 +220,9 @@ function model(o={}){
  const sueldo=o.sueldo!=null?o.sueldo:num(m.sueldo);
  const F=(gastos+nom+repF)*gf+sueldo;
  const N=mc>0&&dias>0?Math.ceil(F/mc/dias):Infinity;
- const H=hoursOpen(),own=(m.todo==='No'?num(m.hd):H)+num(m.prep),ownW=own*num(m.dias);
- return {P,C,dias,ticket,mc0,mc,app,F,N,H,ownW,sueldo,nom,fac};
+ const prepAuto=!(m.antes||m.despues||m.prep),prep=prepAuto?2:(m.antes||m.despues)?num(m.antes)+num(m.despues):num(m.prep);
+ const H=hoursOpen(),own=(m.todo==='No'?num(m.hd):H)+prep,ownW=own*num(m.dias);
+ return {P,C,dias,ticket,mc0,mc,app,rep,F,N,H,ownW,sueldo,nom,fac,rev,mar,gastos,repF,prep,prepAuto,Q:P.reduce((a,p)=>a+num(p.q),0)};
 }
 const perHour=(s,t)=>{const v=s.filter(x=>!t||x.tipo===t),m=v.reduce((a,x)=>a+x.min,0);return m?v.reduce((a,x)=>a+x.n,0)/m*60:0};
 const compAvg=()=>{const v=S.m4.comp.filter(c=>num(c.pp)>0&&num(c.hp)>0);if(!v.length)return null;
@@ -273,7 +275,8 @@ function m0(){
   <div class="two">${inp('ab','Abres a las','','time')}${inp('ci','Cierras a las','','time')}</div>
   <label>¿Vas a estar tú todo el horario?</label>${chips('todo',['Sí','No'])}
   ${m.todo==='No'?inp('hd','¿Cuántas horas al día estarías tú?'):''}
-  ${inp('prep','Horas extra al día para compras, preparación y limpieza','Lo que trabajas antes de abrir y después de cerrar')}`;
+  <label>Horas extra al día (opcional)</label><p class="hint">Compras, preparación y limpieza. Si no sabes, déjalo vacío: suponemos 2 horas y lo mides en la misión 2.</p>
+  <div class="two"><div>${inp('antes','Antes de abrir','Ej. 2')}</div><div>${inp('despues','Después de cerrar','Ej. 1')}</div></div>`;
  if(s===4)b=`<label style="margin-top:0">Gastos del mes</label><p class="hint">Toca los que tendrías y pon cuánto al mes.</p>
   <div class="chips">${CATS.map(c=>`<button type="button" class="chip" data-cat="${c}" aria-pressed="${m.sel.includes(c)}">${c}</button>`).join('')}</div>
   ${m.sel.filter(c=>c!=='Nómina').map(c=>`<label>${c}</label><input data-g="${c}" type="number" inputmode="decimal" min="0" value="${esc(m.g[c])}">`).join('')}
@@ -293,13 +296,22 @@ function m0(){
 }
 function m0ok(){
  const m=S.m0,s=S.step;
- if(s===0)return (m.que||'').trim()&&m.fmt?'':'Escribe tu negocio y elige cómo venderías.';
- if(s===1)return m.prods.some(p=>(p.n||'').trim()&&num(p.p)>0&&num(p.q)>0)?'':'Agrega al menos un producto con nombre, precio y cuántos al día.';
- if(s===2)return num(m.cli)>0?'':'Pon un aproximado de clientes al día.';
- if(s===3)return !m.dias?'Elige los días.':!m.ab||!m.ci?'Pon a qué hora abres y cierras.':!m.todo?'Dinos si estarás todo el horario.':(m.todo==='No'&&!(num(m.hd)>0))?'Pon cuántas horas estarías tú.':'';
- if(s===5)return !m.apps||!m.rep?'Contesta las dos preguntas.':(m.apps==='Sí'&&!(num(m.appPct)>0&&num(m.appCom)>0))?'Pon qué parte venderías por apps y cuánto cobran.':(m.rep==='Sí'&&!(num(m.ent)>0))?'Pon cuántas entregas harías al día.':'';
- if(s===6)return num(m.sueldo)>0?'':'Pon cuánto necesitas ganar al mes.';
- return '';
+ if(s===0){if(!(m.que||'').trim())return ['Escribe qué negocio quieres abrir.','que'];if(!m.fmt)return ['Elige cómo venderías.','fmt']}
+ if(s===1&&!m.prods.some(p=>(p.n||'').trim()&&num(p.p)>0&&num(p.q)>0))return ['Agrega al menos un producto con nombre, precio y cuántos al día.','addp'];
+ if(s===2){if(!(num(m.cli)>0))return ['Pon un aproximado de clientes al día.','cli'];
+  const q=m.prods.reduce((a,p)=>a+num(p.q),0)/num(m.cli);if(q>4&&m.cliOk!==m.cli){m.cliOk=m.cli;return [`¿Seguro? Así cada cliente compraría ${q.toFixed(1)} productos en promedio. Si está bien, toca Siguiente otra vez.`,'cli']}}
+ if(s===3){if(!m.dias)return ['Elige cuántos días abrirías.','dias'];if(!m.ab)return ['Pon a qué hora abres.','ab'];if(!m.ci)return ['Pon a qué hora cierras.','ci'];
+  if(!m.todo)return ['Dinos si estarás todo el horario.','todo'];if(m.todo==='No'&&!(num(m.hd)>0))return ['Pon cuántas horas estarías tú.','hd']}
+ if(s===5){if(!m.apps)return ['Contesta si venderás por apps.','apps'];if(m.apps==='Sí'&&!(num(m.appPct)>0))return ['Pon qué parte venderías por apps.','appPct'];if(m.apps==='Sí'&&!(num(m.appCom)>0))return ['Pon cuánto cobran las apps.','appCom'];
+  if(!m.rep)return ['Contesta si tendrás reparto propio.','rep'];if(m.rep==='Sí'&&!(num(m.ent)>0))return ['Pon cuántas entregas harías al día.','ent']}
+ if(s===6&&!(num(m.sueldo)>0))return ['Pon cuánto necesitas ganar al mes.','sueldo'];
+ return null;
+}
+function showErr(msg,k){
+ const t=document.querySelector(`#app [data-k="${k}"]`)||document.querySelector(`#app [data-chip="${k}"]`)?.parentElement||document.getElementById(k);
+ if(!t){$('#err').textContent=msg;return}
+ const d=document.createElement('div');d.className='err';d.textContent=msg;t.insertAdjacentElement('afterend',d);
+ if(t.tagName==='INPUT')t.style.borderColor='var(--chile)';d.scrollIntoView({block:'center',behavior:'smooth'});
 }
 function m0res(){
  const m=S.m0,r=model();
@@ -313,14 +325,25 @@ function m0res(){
  <div class="big">${r.N} <span style="font-size:22px">clientes</span></div>
  <div class="menu-need">${r.P.map(p=>`<span>${Math.ceil(num(p.q)*r.N/r.C)} ${esc(p.n)}</span>`).join('')}</div>
  <div class="vs"><div><small>Necesitas</small><b>${r.N}</b>${tag('c')}</div><div><small>Crees tener</small><b>${num(m.cli)}</b>${tag('c')}</div></div>
- <p class="hint">Todo aquí es corazonada: sale de lo que diste de memoria. Las misiones lo convierten en datos medidos.</p></div>
+ <p class="hint">Todo aquí es corazonada: sale de lo que diste de memoria. Las misiones lo convierten en datos medidos.</p>
+ <details class="how"><summary>¿Cómo se calculó?</summary>
+ <p><b>Lo que vendes al día:</b> ${r.P.map(p=>`${num(p.q)} ${esc(p.n)} × ${mx(p.p)}`).join(' + ')} = <b>${mx(r.rev)}</b>.</p>
+ <p><b>Gasto por cliente:</b> ${mx(r.rev)} ÷ ${r.C} clientes = <b>${mx(r.ticket)}</b>. Cada cliente compra ${(r.Q/r.C).toFixed(1)} productos en promedio.</p>
+ <p><b>Lo que te queda después de ingredientes:</b> ${r.P.map(p=>`${num(p.q)} × ${mx(num(p.p)-num(p.c))}`).join(' + ')} = ${mx(r.mar)} al día; ÷ ${r.C} clientes = <b>${mx(r.mc0)}</b> por cliente.</p>
+ ${r.app?`<p><b>Menos apps:</b> vendes ${num(m.appPct)}% por apps y cobran ${num(m.appCom)}%, o sea ${(num(m.appPct)*num(m.appCom)/100).toFixed(1)}% de cada venta en promedio: − ${mx(r.app)}.</p>`:''}
+ ${r.rep?`<p><b>Menos reparto:</b> (${mx(m.gas)} de gasolina − ${mx(m.envio||0)} de envío) × ${num(m.ent)} entregas ÷ ${r.C} clientes: − ${mx(r.rep)}.</p>`:''}
+ <p><b>Te deja por cliente:</b> ${mx(r.mc)}.</p>
+ <p><b>Gastos del mes:</b> ${mx(r.gastos)} de gastos${r.nom?` + ${mx(r.nom)} de nómina (con ${num(m.fac)}% de costo patronal de ejemplo)`:''}${r.repF?` + ${mx(r.repF)} de reparto`:''} + ${mx(r.sueldo)} de tu sueldo = <b>${mx(r.F)}</b>.</p>
+ <p><b>Clientes que necesitas al día:</b> ${mx(r.F)} ÷ ${mx(r.mc)} por cliente ÷ ${r.dias.toFixed(1)} días abiertos al mes (${num(m.dias)} días × 4.33 semanas) = <b>${r.N}</b>, redondeado hacia arriba.</p>
+ </details></div>
+ ${r.Q/r.C>4?`<div class="warn">Ojo: con tus números, cada cliente compraría ${(r.Q/r.C).toFixed(1)} productos. Si te parece mucho, revisa cuántos vendes de cada cosa o cuántos clientes serían.</div>`:''}
  <div class="card"><h3>Lo que te deja cada cosa</h3>
  <table><tbody>${sorted.map(p=>`<tr><td>${esc(p.n)}</td><td class="n">vendes a ${mx(p.p)}</td><td class="n"><b>te deja ${mx(num(p.p)-num(p.c))}</b></td></tr>`).join('')}</tbody></table>
  ${aha}
  <div class="q"><b>Cada cliente</b>Gasta ${mx(r.ticket)} en promedio y te deja ${mx(r.mc)}${r.app&&m.rep==='Sí'?' después de comisiones de apps y reparto':r.app?' después de comisiones de apps':m.rep==='Sí'?' después del costo de reparto':''}.</div>
  ${m.apps==='Sí'?`<div class="q"><b>Venta en mostrador contra venta por app</b>Un cliente en mostrador te deja ${mx(r.mc0)}; por app, ${mx(r.mc0-num(m.appCom)/100*r.ticket)}.</div>`:''}</div>
  <div class="card"><h3>Tu tiempo</h3>
- <div class="q"><b>Trabajarías unas ${Math.round(r.ownW)} horas a la semana</b>${hrRate?`Con un sueldo de ${mx(r.sueldo)}, eso sale en unos <span class="money">${mx(hrRate)}</span> por hora.`:''}</div>
+ <div class="q"><b>Trabajarías unas ${Math.round(r.ownW)} horas a la semana</b>${r.prepAuto?'<small style="display:block;color:var(--mut)">Suponiendo 2 horas extra al día de preparación (corazonada).</small>':''}${hrRate?`Con un sueldo de ${mx(r.sueldo)}, eso sale en unos <span class="money">${mx(hrRate)}</span> por hora.`:''}</div>
  ${r.H?`<div class="q"><b>En promedio, ${(r.N/r.H).toFixed(1)} clientes por hora abierta</b>En tu hora fuerte serán bastantes más. Lo vas a comparar con tu competencia.</div>`:''}</div>
  <div class="card"><h3>Antes de emocionarte</h3>
  <div class="q"><b>¿Y si llegan 30% menos clientes de los que crees?</b>Al mes te quedaría <span class="money ${low<0?'neg':''}">${mx(low)}</span> después de tu sueldo.</div>
@@ -543,7 +566,7 @@ $('#app').addEventListener('click',ev=>{
  if(t.dataset.rm){S.m0.prods.splice(+t.dataset.rm,1);save();render();return}
  if(t.id==='addx'){S.m0.extra.push({});save();render();return}
  if(t.dataset.rmx){S.m0.extra.splice(+t.dataset.rmx,1);save();render();return}
- if(t.id==='next'){const e=m0ok();if(e){$('#err').textContent=e;save();return}
+ if(t.id==='next'){const e=m0ok();if(e){save();render();showErr(e[0],e[1]);return}
   if(S.step<STEPS-1)return go('m0',S.step+1);finish('m0','real',50);return go('m0r');}
  if(t.id==='m1go'){if(['inv','sup','obj'].some(k=>!(num(S.m1[k])>0))){$('#err').textContent='Llena inversión y sueldos; un aproximado está bien.';return}
   finish('m1','real',40);return go('m1r');}
