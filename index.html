@@ -239,7 +239,8 @@ const OK=['m2p','proj','home','m0','m0r','m1','m1r','m2','m3','m4','m4r','m5','m
 function go(screen,step=0){S.screen=screen;S.step=step;save();const h=hashOf(screen,step);if(location.hash!==h)history.pushState(null,'',h);render();window.scrollTo(0,0)}
 window.addEventListener('popstate',()=>{const [sc,st]=fromHash();if(!OK.includes(sc))return;if(!['home','m0','proj','m2p'].includes(sc)&&!(unlocked(sc.replace(/r$/,''))))return;S.screen=sc;S.step=st;save();render();window.scrollTo(0,0)});
 function finish(id,kind,pts){if(!S.done[id]){S.done[id]=kind;S.pts+=pts;const d=DATOS.find(x=>x[0]===id);toast(d&&kind==='real'?`¡${d[1]} ya es dato medido! Llevas ${nMed()} de 4. +${pts} pts`:`¡Misión lista! +${pts} pts`)}save()}
-function unlocked(id){const i=ORDER.indexOf(id);return i===0||!!S.done[ORDER[i-1]]}
+function unlocked(id){return id==='m0'||(ORDER.includes(id)&&!!S.done.m0)}
+const supOf=()=>num(S.m1.sup)||num(S.m0.sueldo);
 const back=`<button class="back" data-go="home" type="button">‹ Camino</button>`;
 const chips=(k,arr,obj=S.m0)=>`<div class="chips">${arr.map(c=>`<button type="button" class="chip" data-chip="${k}" data-v="${c}" aria-pressed="${obj[k]===c}">${c}</button>`).join('')}</div>`;
 const inp=(k,l,h,t='num',attr='data-k')=>`<label>${l}</label>${h?`<p class="hint">${h}</p>`:''}<input ${attr}="${k}" ${t==='num'?'type="number" inputmode="decimal" min="0"':t==='time'?'type="time"':'type="text" maxlength="50"'} value="${esc(attr==='data-k'?S.m0[k]:S.m1[k])}">`;
@@ -252,9 +253,10 @@ function home(){
  <div class="week"><b>Tus 4 datos clave: ${nMed()} de 4 medidos</b><p class="hint" style="margin:4px 0 6px">Estos datos deciden tu veredicto. Hoy son lo que crees; cada misión los convierte en datos medidos. Toca uno para ir a su misión.</p>
  ${DATOS.map(([id,l])=>`<button class="mrow" data-go="${id}" ${unlocked(id)?'':'disabled'} type="button"><span>${l} <small style="color:var(--mut)">· misión ${id.slice(1)}</small></span>${tag(S.done[id]==='real'?'m':'c')}</button>`).join('')}</div>
  <div class="week">Meta de la semana: 2 misiones <span style="float:right;font-weight:800">${Math.min(nDone,2)}/2</span><div class="bar"><i style="width:${Math.min(nDone,2)*50}%"></i></div><div class="hint" style="margin:8px 0 0">Sin racha diaria: puedes pausar y volver cuando quieras.</div></div>
+ ${S.done.m0?'<p class="hint" style="text-align:center;margin:16px 0 0">Haz las misiones en el orden que quieras. La que brinca es la sugerida.</p>':'<p class="hint" style="text-align:center;margin:16px 0 0">Empieza aquí; después se abren todas las misiones.</p>'}
  <div class="path">${PATH.map((p,i)=>{
   if(p.f)return `<div class="phase">${p.f}</div>`;
-  if(p.pay)return `<div class="pay">Aquí se cobraría el pago único de $199<br><span style="font-weight:600">Por decidir: al terminar el inicio o después de 2–3 misiones</span></div>`;
+  if(p.pay)return `<div class="pay">Aquí se cobraría el pago único de $199<br><span style="font-weight:600">Por decidir: al terminar Empieza aquí o después de 2 misiones cualesquiera</span></div>`;
   const off=['0','-60px','0','60px'][i%4],st=S.done[p.id]?S.done[p.id]:(unlocked(p.id)?'open':'');
   return `<button class="node ${st} ${p.id===cur?'cur':''} ${p.fin?'fin':''}" style="transform:translateX(${off})" data-go="${p.id}" ${unlocked(p.id)?'':'disabled'} type="button"><div class="c">${S.done[p.id]?'✓':p.n}</div><span>${p.t}</span>${p.s?`<small>${p.s}</small>`:''}</button>`;
  }).join('')}</div>`;
@@ -363,9 +365,9 @@ function m1(){
  ${inp('obj','Sueldo objetivo al mes','Lo que te haría decir: valió la pena','num','data-m1')}
  <div class="err" id="err"></div><button class="go" id="m1go" type="button">Ver resultado</button></div>`;
 }
-function aguante(){const r=model({sueldo:num(S.m1.sup)}),res=num(S.m1.inv)-num(S.m1.mont);return {res,meses:res>0?res/(r.F/2):0}}
+function aguante(){const r=model({sueldo:supOf()}),res=num(S.m1.inv)-num(S.m1.mont);return {res,meses:res>0?res/(r.F/2):0}}
 function m1res(){
- const a=model({sueldo:num(S.m1.sup)}),b=model({sueldo:num(S.m1.obj)}),ag=aguante();
+ const a=model({sueldo:supOf()}),b=model({sueldo:num(S.m1.obj)}),ag=aguante();
  return `${back}<h2>Tu meta, en clientes</h2>
  <div class="card"><div class="vs"><div><small>Para sobrevivir</small><b>${a.N}</b><small>clientes al día</small></div><div><small>Para tu meta</small><b>${b.N}</b><small>clientes al día</small></div></div>
  <div class="q"><b>Tu colchón</b>Te quedan <span class="money ${ag.res<0?'neg':''}">${mx(ag.res)}</span> después de equipo y montaje. Si al principio llegara la mitad de los clientes que necesitas, te alcanzaría para unos <b style="display:inline">${ag.meses.toFixed(1)} meses</b>.</div>
@@ -507,12 +509,12 @@ function m4(){
  <div class="err" id="err"></div><button class="go" id="m4go" type="button">Comparar</button></div>`;
 }
 function m4res(){
- const r=model({sueldo:num(S.m1.sup)}),c=compAvg(),sh=r.N/c.Y,pk=r.N*c.f/c.hp;
+ const r=model({sueldo:supOf()}),c=compAvg(),sh=r.N/c.Y,pk=r.N*c.f/c.hp;
  return `${back}<h2>Tú contra tu competencia</h2>${S.done.m3?`<button class="go alt" data-go="m3" type="button" style="margin-top:0">Ver mi mapa de la zona</button>`:''}
  <div class="card"><table><tbody>
  <tr><td>Necesitas al día</td><td class="n"><b>${r.N}</b> clientes ${tag('c')}</td></tr>
  <tr><td>Tu competencia atiende al día</td><td class="n"><b>${Math.round(c.Y)}</b> clientes ${tag('m')}</td></tr></tbody></table>
- <div class="q" style="margin-top:16px"><b>${sh>=1?'Necesitas más clientes de los que hoy tiene él.':`Necesitas ${Math.round(sh*10)} de cada 10 de sus clientes, desde el primer mes.`}</b>Él ya tiene clientela y fama; tú empiezas de cero.</div>
+ ${S.done.m1?'':'<p class="hint" style="margin-top:10px">Usamos el sueldo que pusiste al inicio. Con la misión 1 lo calculamos con tu sueldo mínimo.</p>'}<div class="q" style="margin-top:16px"><b>${sh>=1?'Necesitas más clientes de los que hoy tiene él.':`Necesitas ${Math.round(sh*10)} de cada 10 de sus clientes, desde el primer mes.`}</b>Él ya tiene clientela y fama; tú empiezas de cero.</div>
  <div class="q"><b>Tu hora fuerte</b>Si tu día se parece al suyo, tendrías que atender unos ${Math.ceil(pk)} clientes por hora en tu hora fuerte. Él atiende ${Math.round(c.pp)}.</div>
  ${c.pr?`<p style="margin:0">Precio de su producto principal: <span class="money">${mx(c.pr)}</span>.</p>`:''}
  <button class="go" data-go="home" type="button">Seguir al camino (+60 pts)</button></div>`;
@@ -546,7 +548,7 @@ function sessText(){return 'Conteos de personas\n'+S.sess.map(x=>`${x.dia||x.tip
 
 /* ---------- Pruebas de realidad ---------- */
 function verdict(){
- const r=model({sueldo:num(S.m1.sup)}),c=S.done.m4==='real'?compAvg():null,ph=S.done.m5==='real'?perHour(S.sess):0,ag=aguante(),T=[];
+ const r=model({sueldo:supOf()}),c=S.done.m4==='real'?compAvg():null,ph=S.done.m5==='real'?perHour(S.sess):0,ag=aguante(),T=[];
  const st=(k,l)=>`<span class="st ${k}">${l||{p:'Pasa',j:'Justo',f:'No pasa',x:'Pendiente'}[k]}</span>`;
  if(S.done.m2==='real'){const ph=prodHours(r.N,r.C),av=r.prep;T.push({t:'¿Lo puedes producir?',k:ph<=av?'p':ph<=av+r.H*.5?'j':'f',d:`Preparar lo de ${r.N} clientes te toma unas ${ph.toFixed(1)} horas al día; tienes ${av} horas de preparación${r.prepAuto?' (supuestas)':''}. ${tag('m')}`})}
  else T.push({t:'¿Lo puedes producir?',k:'x',d:`Mide tu receta (misión 2) para saber si te da tiempo de preparar lo de ${r.N} clientes al día.`});
@@ -557,11 +559,11 @@ function verdict(){
  }else T.push({t:'¿Cuánto le quitas a la competencia?',k:'x',d:'Haz la misión 4.'});
  if(ph&&r.H){const k=ph*r.H/r.N;T.push({t:'¿Cuánta gente tendría que comprarte?',k:k>=20?'p':k>=10?'j':'f',d:`Uno de cada ${Math.max(1,Math.round(k))} que pasan tendría que comprarte. ${tag('m')}`})}
  else T.push({t:'¿Cuánta gente tendría que comprarte?',k:'x',d:'Haz la misión 5.'});
- T.push({t:'¿Aguantas mientras llegan los clientes?',k:ag.meses>=6?'p':ag.meses>=3?'j':'f',d:`Con la mitad de los clientes, tu colchón te dura unos ${ag.meses.toFixed(1)} meses. ${tag('c')}`});
+ if(!S.done.m1)T.push({t:'¿Aguantas mientras llegan los clientes?',k:'x',d:'Haz la misión 1 para saber cuánto te dura tu colchón.'});else T.push({t:'¿Aguantas mientras llegan los clientes?',k:ag.meses>=6?'p':ag.meses>=3?'j':'f',d:`Con la mitad de los clientes, tu colchón te dura unos ${ag.meses.toFixed(1)} meses. ${tag('c')}`});
  const col=T.some(x=>x.k==='f')?'r':T.some(x=>x.k==='j'||x.k==='x')?'y':'g';
  const txt={r:'Rojo: así como está, no conviene',y:'Amarillo: todavía no hay certeza',g:'Verde: los números aguantan'}[col];
  const why=col==='r'?'Al menos una prueba no pasa. Mejor saberlo ahora que con el dinero invertido.':T.some(x=>x.k==='x')?'Faltan pruebas por medir. Sin ellas, la app no puede dar verde.':'Alguna prueba queda justa: revisa la ruta de rescate.';
- const b5=model({sueldo:num(S.m1.sup),bump:5}),g9=model({sueldo:num(S.m1.sup),gf:.9}),nm=nMed();
+ const b5=model({sueldo:supOf(),bump:5}),g9=model({sueldo:supOf(),gf:.9}),nm=nMed();
  return `${back}<h2>Tus pruebas de realidad</h2><p class="hint">La app no adivina cuánto vas a vender: revisa si es creíble vender los ${r.N} clientes al día que necesitas.</p>
  <div class="verd ${col}"><h2>${txt}</h2><p style="margin:0">${why}</p></div>
  <div class="ind"><div><small>Viabilidad</small><b>${{r:'Rojo',y:'Amarillo',g:'Verde'}[col]}</b></div><div><small>Calidad de la información</small><b>${nm===0?'Baja':nm<4?'Media':'Alta'}</b><small>${nm} de 4 datos medidos</small></div></div>
